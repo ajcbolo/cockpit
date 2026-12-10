@@ -276,12 +276,16 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
     <section class="panel">
       <div class="row"><span class="lbl">Cosa portare</span><span class="small muted">per le prossime sedute</span></div>
       <div id="fuel-body"><div class="skel"></div></div>
-      <p class="note">In acqua: 500-750 ml all'ora, di più con il caldo. Oltre le 2 ore aggiungi uno stick di elettroliti Cetilar: con i gel al sodio arrivi a circa 400-700 mg di sodio all'ora.</p>
+      <p class="note">Acqua a sorsi ogni 10-20′, da 250 a 500 ml all'ora secondo quanto sudi. Fuori, la seconda borraccia da 500 ml è con 2 misurini di Super Hydro EthicSport.</p>
     </section>
     <section class="panel">
-      <div class="row"><span class="lbl">Fabbisogno del giorno</span><span class="small muted" id="day-weight"></span></div>
+      <div class="row"><span class="lbl">Alimentazione</span><span class="small muted" id="day-weight"></span></div>
       <div id="day-body"><div class="skel"></div></div>
     </section>
+    <details class="card" id="plan-card">
+      <summary><span><span class="t">Piano nutrizionale</span><br><span class="s">Strategic Nutrition Center · 27 novembre 2026</span></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></summary>
+      <div class="body"><div id="nplan-body"></div></div>
+    </details>
     <section class="panel">
       <div class="row"><span class="lbl">Cosa hai bruciato</span><span class="small muted">carboidrati usati, 14 giorni</span></div>
       <div id="burn-body"><div class="skel"></div></div>
@@ -289,7 +293,7 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
     <section class="panel">
       <span class="lbl">Integratori</span>
       <div id="supp-body"></div>
-      <p class="note">Indicazioni generali per ciclisti amatori. Prima di iniziare un integratore, soprattutto vitamina D o se prendi farmaci, parlane con il medico.</p>
+      <p class="note">Schema indicato dalla nutrizionista. Se cambi prodotti o dosi, aggiorna anche qui.</p>
     </section>
     <details class="card" id="race-card">
       <summary><span><span class="t">Protocollo gara</span><br><span class="s">Strade Bianche · dal giorno prima al traguardo</span></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></summary>
@@ -655,10 +659,10 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
       }
       // 4. rifornimento
       if (mins >= 90){
-        const lo = Math.round(60*h/10)*10, hi = Math.round(80*h/10)*10;
+        const lo = Math.round(60*h/10)*10, hi = Math.round((mins > 150 ? 80 : 60)*h/10)*10;
         const used = d?.carbsUsed ?? a.carbs_used_g, ate = d?.carbsIn ?? a.carbs_ingested_g;
-        if (ate) ops.push({t: ate >= lo ? "go":"warn", h:"Rifornimento", p:`Hai registrato ${ate} g di carboidrati, ${Math.round(ate/h)} g all'ora. Per ${mm(mins)} il riferimento è ${lo}-${hi} g.`});
-        else ops.push({t:"info", h:"Rifornimento", p:`Per ${mm(mins)} servivano circa ${lo}-${hi} g di carboidrati${used?`; intervals.icu stima che ne hai consumati ${used} g`:""}. Con i tuoi prodotti: ${Math.max(2,Math.ceil(h*0.6))} borracce con 60 g di Isocarb 2:1, una barretta brownie nella prima ora e un gel ogni 40′ dalla seconda. Se segni quanto hai mangiato nell'attività su intervals.icu, qui ti dico se era abbastanza.`});
+        if (ate) ops.push({t: ate >= lo ? "go":"warn", h:"Rifornimento", p:`Hai registrato ${ate} g di carboidrati, ${Math.round(ate/h)} g all'ora. Per ${mm(mins)} il riferimento è ${lo===hi?lo:lo+"-"+hi} g.`});
+        else ops.push({t:"info", h:"Rifornimento", p:`Per ${mm(mins)} servivano circa ${lo===hi?lo:lo+"-"+hi} g di carboidrati${used?`; intervals.icu stima che ne hai consumati ${used} g`:""}. Con i tuoi prodotti: ${Math.max(2,Math.ceil(h*0.6))} borracce da 750 ml con 60 g di Isocarb 2:1, la borraccia di Super Hydro e un gel ogni 45′. Se segni quanto hai mangiato nell'attività su intervals.icu, qui ti dico se era abbastanza.`});
       }
     }
 
@@ -888,55 +892,65 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
 
   /* ---------- INTEGRAZIONE ---------- */
   const BIKE = /Ride|Bike|Cyclocross|Velomobile/i;
+  const INDOOR = /Virtual|Indoor|Trainer/i;
+  // Piano Strategic Nutrition Center: 60 g/h di base, 80 g/h oltre le 2,5 ore, gel ogni 45'
   function fuelFor(e){
     const mins = e.duration_minutes || 60;
     const n = (e.name||"") + " " + (e.description||"");
     const easy = /recupero|recovery|facile/i.test(n);
-    const long = mins > 120 || /endurance|fondo|lungo/i.test(n);
+    const indoor = INDOOR.test(e.type||"") || /rulli|zwift|trainer/i.test(n);
+    const long = mins > 120 || /endurance|fondo|lungo|aerobic|z2/i.test(n);
     let lo, hi, kind;
     if (easy && mins <= 75){ lo=0; hi=0; kind="Solo acqua"; }
-    else if (mins <= 75){ lo=20; hi=40; kind="Qualità breve"; }
-    else if (!long){ lo=40; hi=60; kind="Qualità"; }
-    else { lo=60; hi=80; kind="Uscita lunga"; }
+    else if (indoor && mins <= 120){ lo=20; hi=40; kind="Rulli"; }
+    else if (mins > 150){ lo=80; hi=80; kind="Uscita lunga"; }
+    else if (long){ lo=60; hi=60; kind="Fondo"; }
+    else { lo=60; hi=60; kind="Qualità"; }
     const h = mins/60;
-    return {mins, lo, hi, kind, total:[Math.round(lo*h/5)*5, Math.round(hi*h/5)*5], bottles: Math.max(1, Math.round(h*0.65*2)/2)};
+    return {mins, lo, hi, kind, long: kind==="Uscita lunga" || kind==="Fondo", total:[Math.round(lo*h/5)*5, Math.round(hi*h/5)*5]};
   }
   function dayType(day){
-    const evs = (state.events||[]).filter(e=>evDay(e)===day && /WORKOUT/i.test(e.category||"") && BIKE.test(e.type||""));
-    if (!evs.length) return {t:"Riposo o pesi", c:[3,4]};
-    const f = evs.map(fuelFor).sort((a,b)=>b.mins-a.mins)[0];
-    if (f.kind==="Uscita lunga") return {t:"Uscita lunga", c:[6,8]};
-    if (f.kind==="Solo acqua") return {t:"Recupero attivo", c:[4,5]};
-    return {t:"Qualità", c:[5,7]};
+    const evs = (state.events||[]).filter(e=>evDay(e)===day && /WORKOUT/i.test(e.category||"") && (BIKE.test(e.type||"") || e.type==="WeightTraining"));
+    if (!evs.length) return {k:"rest", t:"Giorno senza allenamento"};
+    const bikes = evs.filter(e=>BIKE.test(e.type||""));
+    if (!bikes.length) return {k:"train", t:"Pesi"};
+    const f = bikes.map(fuelFor).sort((a,b)=>b.mins-a.mins)[0];
+    if (f.kind==="Uscita lunga") return {k:"long", t:"Uscita lunga"};
+    if (f.kind==="Solo acqua") return {k:"train", t:"Recupero attivo"};
+    return {k:"train", t: f.kind==="Fondo" ? "Fondo" : "Qualità"};
   }
   const weight = () => state.profile?.weight || null;
 
-  // valori di riferimento, da controllare sull'etichetta
-  const CARB = {isocarb:0.95, gel:25, bar:30};
+  // valori di riferimento dal piano, da controllare sull'etichetta
+  const CARB = {isocarb:0.95, gel:40};
+  function recoveryLines(mins){
+    return mins > 120
+      ? ["Dopo: 400 ml d'acqua con 2 misurini di Recowell Syform"]
+      : ["Dopo: 1 misurino di Keforma Amino 9 o Natoo Essential Amino e 3-4 pezzetti di frutta disidratata"];
+  }
   function productPlan(e){
     const f = fuelFor(e), h = f.mins/60;
     let lines = [], carbs = 0;
     if (f.kind==="Solo acqua"){
-      lines = ["1 borraccia d'acqua", "Niente gel né barrette: è recupero, arrivaci dopo un pasto normale"];
-    } else if (f.kind==="Qualità breve"){
-      lines = ["1 borraccia da 500 ml con 30 g di Isocarb 2:1, a sorsi durante le ripetute", "1 gel 2:1 limone con sodio in tasca, solo se calano le gambe nelle ultime serie"];
-      carbs = 30*CARB.isocarb;
-    } else if (f.kind==="Qualità"){
-      lines = ["1 borraccia da 750 ml con 50 g di Isocarb 2:1", "1 gel 2:1 limone con sodio a metà seduta, prima del blocco più duro"];
-      carbs = 50*CARB.isocarb + CARB.gel;
+      lines = ["1 borraccia d'acqua", "Niente gel: è recupero, arrivaci dopo un pasto normale"];
+    } else if (f.kind==="Rulli"){
+      const work = !/recupero|recovery|facile|z1|z2|endurance|fondo/i.test((e.name||"")+" "+(e.description||""));
+      lines = ["1 borraccia con 1 tab Precision Hydration, 1 bustina Hydrate Fast Cetilar o 4ndurance"];
+      if (work){ lines.push("1 gel a fine riscaldamento, prima dei lavori"); carbs = CARB.gel; }
     } else {
-      const target = 70*h;
-      const bottles = Math.max(2, Math.ceil(h*0.6));
+      const target = f.lo*h;
+      const bottles = Math.max(1, Math.round(h/1.5));
       const fromBottles = bottles*60*CARB.isocarb;
-      const gels = Math.max(1, Math.ceil((target - fromBottles - CARB.bar)/CARB.gel));
+      const gels = Math.max(f.mins >= 45 ? 1 : 0, Math.round((target - fromBottles)/CARB.gel));
       lines = [
-        `${bottles} borracce da 750 ml, ognuna con 60 g di Isocarb 2:1${h>2?", e uno stick Cetilar nella seconda":""}`,
-        "1 barretta 2:1 brownie nella prima ora, quando lo stomaco tollera meglio il solido",
-        `${gels} gel 2:1 limone con sodio, uno ogni 40' dalla seconda ora`
+        `${bottles} ${bottles>1?"borracce":"borraccia"} da 750 ml con 60 g di Enervit Isocarb 2:1 (o Syform Iron Edge)`,
+        "1 borraccia da 500 ml con 2 misurini di Super Hydro EthicSport"
       ];
+      if (gels) lines.push(`${gels} gel, circa uno ogni 45′: Never Second C30, Syform Iron Edge, Keforma Ultra o Enervit 2:1`);
       if (bottles>2) lines.push("Ricarica al rifornimento con un'altra busta da 60 g di Isocarb 2:1");
-      carbs = fromBottles + CARB.bar + gels*CARB.gel;
+      carbs = fromBottles + gels*CARB.gel;
     }
+    if (f.kind!=="Solo acqua") lines = lines.concat(recoveryLines(f.mins));
     return {f, lines, carbs: Math.round(carbs/5)*5, perH: f.mins ? Math.round(carbs/h) : 0};
   }
   function renderFuel(){
@@ -947,24 +961,94 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
     $("fuel-body").innerHTML = `<ul class="list">${sessions.map(e=>{
       const day = evDay(e)===TODAY ? "Oggi" : esc(fmtDay(evDay(e)));
       if (e.type==="WeightTraining"){
-        return `<li><div class="fuel"><span class="small muted">${day} · Palestra</span><span></span><span class="act-name">${esc(stripPrefix(e.name))}</span><span class="big">0 g</span></div><ul class="prod"><li>Durante solo acqua</li><li>Entro 1-2 ore un pasto con 25-40 g di proteine</li></ul></li>`;
+        return `<li><div class="fuel"><span class="small muted">${day} · Palestra</span><span></span><span class="act-name">${esc(stripPrefix(e.name))}</span><span class="big">0 g</span></div><ul class="prod"><li>Durante 500 ml d'acqua</li><li>Dopo: 1 misurino di Keforma Amino 9 o Natoo Essential Amino e 2-3 pezzetti di frutta disidratata</li></ul></li>`;
       }
       const p = productPlan(e);
       return `<li><div class="fuel"><span class="small muted">${day} · ${p.f.mins}′ · ${esc(p.f.kind)}</span><span class="small muted" style="text-align:right">${p.carbs?`circa ${p.perH} g/h`:""}</span><span class="act-name">${esc(stripPrefix(e.name))}</span><span class="big">${p.carbs?`~${p.carbs} g`:"0 g"}</span></div><ul class="prod">${p.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul></li>`;
     }).join("")}</ul>
-    <p class="note">I grammi totali sono stimati con valori medi dei prodotti: Isocarb quasi tutto carboidrato, circa 25 g per gel e 30 g per barretta. Controlla le etichette e dimmi se i valori sono diversi.</p>`;
+    <p class="note">Riferimento del piano: circa 60 g di carboidrati all'ora, 80 g oltre le 2 ore e mezza. Isocarb è quasi tutto carboidrato, i gel indicati ne hanno 30-40 g: controlla le etichette.</p>`;
     renderDay();
   }
-  function renderDay(){
-    const w = weight(); if (!w || !state.events) return;
-    $("day-weight").textContent = `su ${dec(w)} kg`;
-    const rows = [TODAY, addDays(TODAY,1)].map(d=>{
-      const t = dayType(d);
-      return `<tr><td><b>${d===TODAY?"Oggi":"Domani"}</b><br><span class="small muted">${esc(t.t)}</span></td><td class="r mono">${Math.round(t.c[0]*w/10)*10}-${Math.round(t.c[1]*w/10)*10} g<br><span class="small muted">${t.c[0]}-${t.c[1]} g/kg</span></td><td class="r mono">${Math.round(1.6*w/5)*5}-${Math.round(2*w/5)*5} g<br><span class="small muted">1,6-2 g/kg</span></td></tr>`;
-    }).join("");
-    $("day-body").innerHTML = `<div class="tablewrap"><table><tr><th>Giorno</th><th class="r">Carboidrati</th><th class="r">Proteine</th></tr>${rows}</table></div>
-      <p class="note">Proteine in 4 pasti da 25-40 g, uno entro 1-2 ore dalla seduta. Dopo le sedute di qualità e le uscite lunghe aggiungi carboidrati nello stesso pasto.</p>`;
+
+  /* ---------- piano nutrizionale ---------- */
+  const NP = {kcal:2800, p:140, c:360, f:100, goal:80};
+  const MEALS = [
+    {n:"Colazione", m:[28,75,20]},
+    {n:"Spuntino", m:[14,30,10]},
+    {n:"Pranzo", m:[42,150,30]},
+    {n:"Spuntino", m:[14,30,10]},
+    {n:"Cena", m:[42,75,30]}
+  ];
+  function mealHints(k){
+    const train = k!=="rest";
+    return [
+      k==="long"
+        ? "Toast del lungo: 150 g di pane Kamut con 50 g di affettato magro, 2 uova o 40 g di salmone, un velo di Philadelphia Protein, olio di cocco e marmellata"
+        : "80 g di avena con 30 g di whey o yogurt greco 0%, 20 g di frutta secca e 2 cucchiaini di miele. Oppure fette biscottate con ricotta o Philadelphia Protein e marmellata",
+      "Crackers o un frutto grande con 20 g di grana o frutta secca. Oppure skyr o kefir con una banana",
+      train
+        ? `170 g di cereali, 150 g di riso o 160 g di pasta, con uovo e grana, ricotta light, fiocchi di latte, feta o gamberi${k==="long"?". Dopo il lungo: 30 g in più":""}`
+        : "150 g di pane multicereale, 350 g di patate, 100 g di pasta integrale o 90 g di riso integrale, con pesce, carne bianca, bresaola o 3 uova",
+      train
+        ? "Come a metà mattina, più una banana, 4 albicocche secche o un palmo di frutta disidratata"
+        : "Come a metà mattina",
+      train
+        ? "Burger vegetale, tofu, seitan, zuppa di legumi o vellutata con semi e grana. Se ti sei allenato nel pomeriggio: più 350 g di patate, o 60 g di riso con una fetta di pane, o 100 g di pane e un frutto"
+        : "Burger vegetale, tofu, seitan, zuppa di legumi o vellutata con semi e grana, più 50 g di pane, 3 Wasa o 150 g di piselli"
+    ];
   }
+  function renderDay(){
+    if (!state.events) return;
+    const w = weight();
+    $("day-weight").textContent = w ? `${dec(w)} kg · obiettivo ${NP.goal} kg` : `obiettivo ${NP.goal} kg`;
+    const today = dayType(TODAY), tomorrow = dayType(addDays(TODAY,1));
+    const hints = mealHints(today.k);
+    const rows = MEALS.map((m,i)=>`<tr><td><b>${m.n}</b><br><span class="small muted">${esc(hints[i])}</span></td><td class="r mono" style="white-space:nowrap">${m.m[0]} P<br>${m.m[1]} C<br>${m.m[2]} G</td></tr>`).join("");
+    $("day-body").innerHTML = `<div style="display:flex;flex-direction:column;gap:12px"><div class="ivals"><span>~${NP.kcal} kcal</span><span>${NP.p} g proteine</span><span>${NP.c} g carboidrati</span><span>${NP.f} g grassi</span></div>
+      <div class="row"><span class="small muted">Oggi · <b style="color:var(--gold-hi)">${esc(today.t)}</b></span><span class="small muted">Domani · ${esc(tomorrow.t)}</span></div>
+      <div class="tablewrap"><table><tr><th>Pasto</th><th class="r">Grammi</th></tr>${rows}</table></div>
+      <p class="note">Pranzo e cena sempre con verdure e 1 cucchiaio d'olio extravergine. Almeno 2,5 litri d'acqua: 2 bicchieri prima di colazione, mezza bottiglietta a metà mattina e a metà pomeriggio, 2 bicchieri a ogni pasto e 1 prima di dormire.</p></div>`;
+  }
+  const NPLAN = [
+    {t:"Regole di base", items:[
+      "Acqua a basso residuo fisso (sotto 200 mg/l) e pH sopra 7,5: Piccole Dolomiti, Panna, Levissima, Eva, Norda, San Benedetto, Montecimone. Ai pasti San Gemini",
+      "Un bicchiere d'acqua con mezzo limone spremuto prima di colazione",
+      "Frutta e verdura in ammollo 10-15′ con bicarbonato prima di sciacquarle",
+      "Niente aceto industriale, zucchero e dolcificanti. Condimento: 1 cucchiaio di olio extravergine a pasto, limone, sale integrale o gomasio",
+      "Pane sempre integrale e tostato. Evita farine raffinate, olio di palma o \"olio vegetale\", margarine ed E472e",
+      "Gelato artigianale in pozzetto, senza cialda, come spuntino e fino a 3 volte a settimana"]},
+    {t:"Colazione", items:[
+      "80 g di avena in bevanda vegetale o acqua, lasciata in frigo la notte, con 30 g di whey o 170 g di yogurt greco 0%, più 20 g di frutta secca, mezzo avocado, 2 cucchiai di semi o 1 cucchiaio di burro d'arachidi, e 2 cucchiaini di marmellata o miele",
+      "6 fette biscottate, 80 g di pane multicereale o 3 fette di panbauletto semi integrale, con mezza vaschetta di ricotta Granarolo Protein, Philadelphia Protein o Exquisa Fitline, 3 cucchiaini di marmellata o miele e 20 g di frutta secca",
+      "Giorno del lungo: 150 g di pane (6 fette di panbauletto Kamut) in 2 toast con 50 g di affettato magro, 2 uova o 40 g di salmone affumicato, un velo di Philadelphia Protein, olio di cocco e marmellata"]},
+    {t:"Spuntini", items:[
+      "Crackers (Misura Protein, Galbusera Buonpertutti) o un frutto grande, con 20 g di grana o di frutta secca",
+      "150 g di skyr o 200 ml di kefir magro, con una banana",
+      "250 ml di bevanda vegetale con 10-15 g di whey e 250 g di frutta",
+      "Una fetta di pane multicereale o di segale con 2 cucchiai di burro d'arachidi e un velo di miele",
+      "Pomeriggio prima di allenarti: aggiungi una banana, 4 albicocche secche o un palmo di frutta disidratata"]},
+    {t:"Pranzo · giorno di allenamento", items:[
+      "170 g di cereali (teff, couscous integrale, grano saraceno, quinoa, farro, orzo), 150 g di riso o 160 g di pasta di grani antichi",
+      "Con: 1 uovo, 20 g di grana e 30 g di speck o fesa (carbonara light), oppure 100 g di ricotta light e 20 g di grana, 150 g di fiocchi di latte (200 g light), 150 g di feta, 2 uova sode e 30 g di grana, 150 g di gamberi",
+      "Dopo il lungo: 30 g di cereali, pasta o riso in più"]},
+    {t:"Pranzo · giorno senza allenamento", items:[
+      "150 g di pane multicereale o segale, 350 g di patate, 100 g di pasta integrale o 90 g di riso venere o integrale",
+      "Con: 180 g di pesce bianco, 110 g di salmone o tonno fresco (1 volta a settimana), 250 g di seppie, calamari, gamberi o polpo, 100-110 g di tonno o sgombro in vetro",
+      "Oppure 160 g di pollo o tacchino (2 volte a settimana), 160 g di carne rossa (1 volta a settimana), 100 g di bresaola con 20 g di grana, 3 uova"]},
+    {t:"Cena", items:[
+      "200 g di burger vegetale, 180 g di Burger Green Findus, 150 g di Garden Gourmet, 100-120 g di seitan o 120-150 g di tofu",
+      "Oppure 400 g di zuppa di cereali e legumi con 2 cucchiai di semi o una fetta di PEMA proteico, più robiola, Philadelphia Protein, lievito in scaglie o 1 uovo",
+      "Oppure 400 g di passato, vellutata o minestrone con semi, 20 g di grana, robiola o 1 uovo e una fetta di PEMA a crostino",
+      "Allenato nel pomeriggio o la sera: più 350 g di patate, 60 g di riso o quinoa con una fetta di pane, 100 g di pane e un frutto, o 5 Wasa o gallette e un frutto",
+      "Senza allenamento nel pomeriggio: più 50 g di pane multicereale, 3 Wasa o 150 g di piselli"]},
+    {t:"Fuori casa", items:[
+      "Ristorante: antipasto di insalata, affettati magri o mare freddo, poi una sola portata: pasta lunga, farro o orzo (niente risotti) oppure un secondo alla griglia",
+      "Pizzeria: evita mozzarella e pomodoro insieme. Bianca con bufala o fiordilatte e verdure, oppure rossa con verdure e crudo"]}
+  ];
+  function renderNPlan(){
+    $("nplan-body").innerHTML = NPLAN.map(g=>`<div><div class="grouptitle">${esc(g.t)}</div><ul class="prod">${g.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul></div>`).join("");
+  }
+
   function renderBurn(){
     const h = state.history; if (!h) return;
     const acts = (h.activities||[]).filter(a=>a.carbs_used_g);
@@ -978,19 +1062,15 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
     <p class="note">Stima di intervals.icu dalla potenza. Nelle uscite oltre 90' reintegrarne 60-80 g/h ti fa arrivare in fondo con più watt e recuperare meglio. Puoi annotare quanto hai mangiato direttamente nell'attività su intervals.icu.</p>`;
   }
   function renderSupp(){
-    const w = weight() || 81.6;
-    const caf = Math.round(3*w/10)*10;
     const S = [
-      {n:"Creatina monoidrato", d:"3-5 g al giorno", ev:["a","Prove solide"], h:"Utile nella fase di forza in palestra. Tutti i giorni, a qualsiasi ora. Può portare 1-2 kg di acqua in più sulla bilancia: non è grasso."},
-      {n:"Caffeina", d:`circa ${caf} mg (3 mg/kg)`, ev:["a","Prove solide"], h:"45-60' prima delle sedute di qualità o del test FTP. Visto che dormi spesso poco e ti alleni nel pomeriggio, evitala dopo le 14 nei giorni normali e tienila per il test e le uscite del mattino."},
-      {n:"Carboidrati in sella", d:"Isocarb 2:1, gel 2:1 limone con sodio, barrette 2:1 brownie", ev:["a","Prove solide"], h:"È l'integrazione che conta di più. Il rapporto 2:1 tra glucosio e fruttosio permette di assorbire fino a 90 g all'ora con meno problemi di stomaco. Le dosi sono calcolate sopra per ogni uscita."},
-      {n:"Vitamina D", d:"solo se carente", ev:["b","Se serve"], h:"In inverno è comune averla bassa. Fai prima un esame del sangue e decidi la dose con il medico."},
-      {n:"Nitrati (succo di barbabietola)", d:"2-3 ore prima", ev:["b","Prove moderate"], h:"Piccolo aiuto negli sforzi da 5 a 30 minuti, quindi sensato per il test FTP. Provalo prima in allenamento."},
-      {n:"Elettroliti Cetilar", d:"1 stick in borraccia", ev:["b","Se serve"], h:"Nelle uscite oltre 2 ore o con il caldo, soprattutto se sudi molto. Insieme al sodio dei gel copre circa 400-700 mg di sodio all'ora."},
-      {n:"Proteine in polvere", d:"25-40 g", ev:["c","Comodità"], h:"Non servono se arrivi alle proteine con il cibo. Comode dopo le sedute quando non hai un pasto vicino."},
+      {w:"Colazione", n:"Vitamina C 1000 mg Jamieson", d:"1 compressa"},
+      {w:"Colazione", n:"Vitamina D3 4000 UI Natoo", d:"1 perla"},
+      {w:"Colazione", n:"B-Strong Natoo", d:"1 capsula"},
+      {w:"Colazione", n:"NAC Natoo", d:"1 capsula"},
+      {w:"Cena", n:"Omega 3 XXL Keforma o HSN", d:"2 perle"},
+      {w:"Prima di dormire", n:"Magnesio Supremo", d:"1 cucchiaino in acqua tiepida o tisana"},
     ];
-    $("supp-body").innerHTML = S.map(s=>`<div class="supp"><div class="row"><span class="act-name">${esc(s.n)}</span><span class="ev ${s.ev[0]}">${esc(s.ev[1])}</span></div><span class="mono small" style="color:var(--gold-hi)">${esc(s.d)}</span><span class="small muted">${esc(s.h)}</span></div>`).join("")
-      + `<div class="supp"><span class="lbl">Per il test del 3 novembre</span><span class="small muted">Il giorno prima pasti ricchi di carboidrati e niente pesi. La mattina colazione abbondante 3 ore prima, caffeina 45-60' prima e una borraccia con 30-40 g di carboidrati durante il riscaldamento.</span></div>`;
+    $("supp-body").innerHTML = S.map(s=>`<div class="supp"><div class="row"><span class="act-name">${esc(s.n)}</span><span class="ev c">${esc(s.w)}</span></div><span class="mono small" style="color:var(--gold-hi)">${esc(s.d)}</span></div>`).join("");
   }
 
 
@@ -1345,6 +1425,7 @@ footer{font-size:.75rem;color:var(--muted);text-align:center;display:flex;flex-d
 
   renderGym();
   renderSupp();
+  renderNPlan();
   renderRace();
   renderSettings();
   renderDiag();
